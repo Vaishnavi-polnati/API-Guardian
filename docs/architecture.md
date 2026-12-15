@@ -31,7 +31,10 @@ reports), `repository` (Spring Data JPA), `entity`, `security`, `exception` (one
 Request path, outermost first: CORS, `ApiKeyFilter` (`X-API-Key` to a `Caller`, admin or one project),
 `LimitFilter` (12 MB body limit, per-key rate limit; 413 and 429 pass back through CORS so browsers can read them),
 Spring Security authorisation, controller. Each analysis stores both specs (deduplicated by SHA-256), the run and its
-changes; `GET` renders a stored run exactly as the first response. Schema: `db/migration/V1__init.sql`.
+changes; `GET` renders a stored run exactly as the first response. Each analysis loads the project's consumer usages
+in one query and hands them to core's `ImpactAnalyzer`; a stored change keeps its consumer names, and a report
+rebuilt from the database looks owners up by those names. `ConsumerService` also builds the registry matrix. Schema:
+`db/migration/V1__init.sql`, `V2` (change ids), `V3__consumers.sql`.
 
 ## Design principles
 

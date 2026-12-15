@@ -33,9 +33,9 @@ public final class ConsoleRenderer {
         if (!impact.isEmpty()) {
             sb.append("\nImpact by consumer\n");
             impact.forEach((name, n) -> {
-                sb.append("  ").append(name).append(" -> ").append(n).append(n == 1 ? " change" : " changes");
+                sb.append("  ").append(Reports.safe(name)).append(" -> ").append(n).append(n == 1 ? " change" : " changes");
                 String owner = r.consumerOwners().get(name);
-                sb.append(owner == null ? "" : "  (owner: " + Reports.oneLine(owner) + ")").append('\n');
+                sb.append(owner == null ? "" : "  (owner: " + Reports.safe(owner) + ")").append('\n');
             });
         }
         var s = r.summary();
@@ -56,7 +56,7 @@ public final class ConsoleRenderer {
                     .append(c.location() == null ? "" : c.location() + "  ")
                     .append(Reports.oneLine(c.message()).replace('`', '"')).append('\n');
             if (!c.affectedConsumers().isEmpty()) {
-                sb.append("      affects: ").append(String.join(", ", c.affectedConsumers())).append('\n');
+                sb.append("      affects: ").append(Reports.safe(String.join(", ", c.affectedConsumers()))).append('\n');
             }
         }
     }

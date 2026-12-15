@@ -1,6 +1,7 @@
 package dev.apiguardian.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.apiguardian.core.change.Change;
 import dev.apiguardian.core.change.ChangeType;
@@ -57,6 +58,34 @@ class MigrationTest {
                 System.clearProperty("spring.datasource.username");
                 System.clearProperty("spring.datasource.password");
             }
+        }
+    }
+
+    /** V3 on V2 data: whole-endpoint duplicates the old constraint let through are merged, then NULLs deduplicate. */
+    @Test
+    void v3KeepsConsumerDataAndDeduplicatesNullFieldUsages() throws Exception {
+        try (EmbeddedPostgres postgres = EmbeddedPostgres.start()) {
+            var dataSource = new DriverManagerDataSource(postgres.getJdbcUrl("postgres", "postgres"), "postgres",
+                    "postgres");
+            Flyway.configure().dataSource(dataSource).target("2").load().migrate();
+            JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+            jdbc.update("insert into projects(name) values ('p')");
+            jdbc.update("insert into consumers(project_id, name) values (1, 'c')");
+            jdbc.update("insert into consumer_usages(consumer_id, http_method, path, direction, field_path) values "
+                    + "(1, 'GET', '/a', 'REQUEST', NULL), (1, 'GET', '/a', 'REQUEST', NULL), "
+                    + "(1, 'GET', '/a', 'REQUEST', 'f'), (1, 'GET', '/b', 'RESPONSE', NULL)");
+
+            Flyway.configure().dataSource(dataSource).load().migrate();
+
+            assertThat(jdbc.queryForObject("select count(*) from consumer_usages", Long.class)).isEqualTo(3L);
+            assertThat(jdbc.queryForObject("select min(id) from consumer_usages where field_path is null "
+                    + "and path = '/a'", Long.class)).isEqualTo(1L); // the oldest survives
+            jdbc.update("insert into consumer_usages(consumer_id, http_method, path) values (1, 'GET', '/c')");
+            assertThatThrownBy(() -> jdbc.update(
+                    "insert into consumer_usages(consumer_id, http_method, path) values (1, 'GET', '/c')"))
+                    .hasMessageContaining("uq_consumer_usages");
+            jdbc.update("insert into consumer_usages(consumer_id, http_method, path, direction) "
+                    + "values (1, 'GET', '/c', 'REQUEST')"); // a direction makes it a different usage
         }
     }
 }

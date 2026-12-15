@@ -5,6 +5,7 @@ import dev.apiguardian.core.ApiGuardian;
 import dev.apiguardian.core.GuardianConfig;
 import dev.apiguardian.core.change.Change;
 import dev.apiguardian.core.diff.DiffEngine;
+import dev.apiguardian.core.impact.ConsumerUsage;
 import dev.apiguardian.core.model.ApiSpec;
 import dev.apiguardian.core.parser.SpecParser;
 import dev.apiguardian.server.dto.AnalysisRequest;
@@ -37,19 +38,25 @@ public class AnalysisService {
     }
 
     private final SpecVersionService specs;
+    private final ConsumerService consumers;
     private final AnalysisRunRepository runs;
     private final DetectedChangeRepository changes;
     private final TransactionTemplate transaction;
     private final Semaphore turns;
     private final int waitSeconds;
     private final int maxChanges;
+    private final long maxConsumerNames;
+    private final long maxConsumerChars;
 
-    public AnalysisService(SpecVersionService specs, AnalysisRunRepository runs, DetectedChangeRepository changes,
+    public AnalysisService(SpecVersionService specs, ConsumerService consumers, AnalysisRunRepository runs, DetectedChangeRepository changes,
                            TransactionTemplate transaction,
                            @Value("${apiguardian.analysis.max-concurrent}") int maxConcurrent,
                            @Value("${apiguardian.analysis.wait-seconds}") int waitSeconds,
-                           @Value("${apiguardian.analysis.max-changes}") int maxChanges) {
+                           @Value("${apiguardian.analysis.max-changes}") int maxChanges,
+                           @Value("${apiguardian.analysis.max-consumer-names}") long maxConsumerNames,
+                           @Value("${apiguardian.analysis.max-consumer-chars}") long maxConsumerChars) {
         this.specs = specs;
+        this.consumers = consumers;
         this.runs = runs;
         this.changes = changes;
         this.transaction = transaction;
@@ -59,6 +66,8 @@ public class AnalysisService {
         this.turns = new Semaphore(maxConcurrent);
         this.waitSeconds = waitSeconds;
         this.maxChanges = maxChanges;
+        this.maxConsumerNames = maxConsumerNames;
+        this.maxConsumerChars = maxConsumerChars;
     }
 
     /**
@@ -102,11 +111,13 @@ public class AnalysisService {
         base.parsed().warnings().forEach(w -> parseWarnings.add("base: " + w));
         head.parsed().warnings().forEach(w -> parseWarnings.add("head: " + w));
 
-        AnalysisResult result = compare(base.spec(), head.spec(), project, parseWarnings);
+        AnalysisResult result = compare(base.spec(), head.spec(), project, consumers.coreUsages(project.getId()),
+                parseWarnings);
         if (result.changes().size() > maxChanges) {
             throw ApiException.invalidSpec("The specs differ in " + result.changes().size()
                     + " places; at most " + maxChanges + " changes are analysed per request");
         }
+        requireNamesWithinBudget(result);
         List<String> warnings = new ArrayList<>(result.warnings());
         if (request.postToGitHub()) {
             warnings.add("postToGitHub is not supported yet");
@@ -172,12 +183,35 @@ public class AnalysisService {
         return specs.store(project, side.content(), branch, sha, side.parsed()).version().getId();
     }
 
-    private static AnalysisResult compare(ApiSpec base, ApiSpec head, Project project, List<String> warnings) {
+    private static AnalysisResult compare(ApiSpec base, ApiSpec head, Project project, List<ConsumerUsage> usages,
+                                          List<String> warnings) {
         try {
-            return ApiGuardian.analyze(base, head, GuardianConfig.defaults(), List.of(), project.getFailOn(),
+            return ApiGuardian.analyze(base, head, GuardianConfig.defaults(), usages, project.getFailOn(),
                     warnings);
         } catch (DiffEngine.TooLargeException e) {
             throw ApiException.invalidSpec("The specs cannot be compared: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Every change stores and returns the names of all consumers it hits, so names x changes multiplies: 200
+     * consumers on an endpoint with 10,000 removed fields would be 2,000,000 names. Stored runs obey the same
+     * bound, so reading one back (GET, reports) is bounded too.
+     */
+    private void requireNamesWithinBudget(AnalysisResult result) {
+        long names = 0;
+        long chars = 0;
+        for (Change c : result.changes()) {
+            names += c.affectedConsumers().size();
+            for (String name : c.affectedConsumers()) {
+                chars += name.length();
+            }
+        }
+        if (names > maxConsumerNames || chars > maxConsumerChars) {
+            throw ApiException.invalidSpec("The changes name consumers " + names + " times (" + chars
+                    + " characters); at most " + maxConsumerNames + " names and " + maxConsumerChars
+                    + " characters are analysed per request. Register fewer consumers on the affected endpoints"
+                    + " or compare smaller specs");
         }
     }
 

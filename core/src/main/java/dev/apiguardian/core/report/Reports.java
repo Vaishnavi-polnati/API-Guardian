@@ -37,6 +37,18 @@ final class Reports {
         return s.replace("\r", " ").replace("\n", " ");
     }
 
+    /** A name or address from outside: control (terminal escapes), bidi/invisible and line separator characters become ?. */
+    static String safe(String s) {
+        StringBuilder sb = new StringBuilder(s.length());
+        s.codePoints().forEach(cp -> {
+            int type = Character.getType(cp);
+            boolean bad = type == Character.CONTROL || type == Character.FORMAT || type == Character.LINE_SEPARATOR
+                    || type == Character.PARAGRAPH_SEPARATOR;
+            sb.appendCodePoint(bad ? '?' : cp);
+        });
+        return sb.toString();
+    }
+
     static String cell(String s) {
         return oneLine(s).replace("|", "\\|");
     }

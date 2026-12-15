@@ -41,7 +41,7 @@ class ConflictLogTest {
 
     @Test
     void analysisConcurrencyBelowOneFailsAtStartup() {
-        assertThatThrownBy(() -> new AnalysisService(null, null, null, null, 0, 10, 10_000))
+        assertThatThrownBy(() -> new AnalysisService(null, null, null, null, null, 0, 10, 10_000, 1, 1))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("max-concurrent");
     }
 }

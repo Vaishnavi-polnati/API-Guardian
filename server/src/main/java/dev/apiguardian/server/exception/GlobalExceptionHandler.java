@@ -28,7 +28,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<Object> api(ApiException e, HttpServletRequest request) {
-        return respond(e.status(), new HttpHeaders(), e.code(), e.getMessage(), request);
+        HttpHeaders headers = new HttpHeaders();
+        if (e.status() == HttpStatus.TOO_MANY_REQUESTS) {
+            headers.set(HttpHeaders.RETRY_AFTER, "5");
+        }
+        return respond(e.status(), headers, e.code(), e.getMessage(), request);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
@@ -54,6 +58,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException e,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof UnknownPropertyException unknown) { // names the property, echoes no value
+                return respond(HttpStatus.BAD_REQUEST, headers, "VALIDATION_ERROR", unknown.getMessage(),
+                        ((ServletWebRequest) request).getRequest());
+            }
+        }
         if (e.getCause() instanceof LimitFilter.BodyTooLargeException) {
             return handleExceptionInternal(e, null, headers, HttpStatus.PAYLOAD_TOO_LARGE, request);
         }

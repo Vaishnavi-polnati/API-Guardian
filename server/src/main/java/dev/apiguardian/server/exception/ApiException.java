@@ -43,6 +43,11 @@ public class ApiException extends RuntimeException {
                 "Too many analyses are running, retry shortly");
     }
 
+    public static ApiException registryBusy() {
+        return new ApiException(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED",
+                "The project's consumer registry is busy, retry shortly");
+    }
+
     public HttpStatus status() {
         return status;
     }

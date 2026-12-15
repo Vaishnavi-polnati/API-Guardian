@@ -23,10 +23,10 @@ Result: FAILED (3 breaking, 0 risky, 1 safe)      # exit code 1
 
 ## Status
 
-This repository implements **phases 0-5** of the project guide: core library, rules, CLI, reports, semver
+This repository implements **phases 0-6** of the project guide: core library, rules, CLI, reports, semver
 suggestion, consumer impact (from a local file), the GitHub Actions integration, and the Spring Boot server with
-PostgreSQL storage (projects, API keys, spec versions, analysis runs, reports). Consumer endpoints, GitHub posting
-from the server, the React dashboard and the extras (rename detection, AI notes, drift checks, AWS) are not built yet.
+PostgreSQL storage (projects, API keys, spec versions, analysis runs, reports) and a consumer registry whose
+usages show up as impact in every analysis. GitHub posting from the server, the React dashboard and the extras (rename detection, AI notes, drift checks, AWS) are not built yet.
 See [Limitations](#limitations).
 
 ## Quick start
@@ -95,6 +95,29 @@ curl -s -X POST $U/projects/1/analyses -H "$A" -H 'Content-Type: application/jso
 curl -s -H "$A" "$U/analyses/1/report?format=markdown"      # also json, console
 ```
 
+**Consumers and impact** (register who uses which endpoint and field; every later analysis names the consumers a
+change breaks; the markdown and console reports have an "Impact by consumer" section with owners):
+
+```bash
+curl -s -X POST $U/projects/1/consumers -H "$A" -H 'Content-Type: application/json' \
+  -d '{"name":"mobile-app","ownerEmail":"mobile@example.com"}'                        # -> {"id":7,...}
+curl -s -X POST $U/consumers/7/usages -H "$A" -H 'Content-Type: application/json' \
+  -d '{"method":"GET","path":"/users/{id}","direction":"RESPONSE","fields":["id","name"]}'   # one row per field
+curl -s -X POST $U/consumers/7/usages -H "$A" -H 'Content-Type: application/json' \
+  -d '{"method":"POST","path":"/users"}'            # no fields (and no direction): the whole endpoint, any change on it hits this consumer
+curl -s -H "$A" $U/projects/1/consumers            # consumers with their usages
+curl -s -H "$A" $U/projects/1/consumers/matrix     # endpoint -> consumers and fields, from the registry alone
+curl -s -X PUT $U/consumers/7 -H "$A" -H 'Content-Type: application/json' -d '{"name":"mobile","ownerEmail":null}'  # full replace
+curl -s -X DELETE $U/consumers/7/usages/12 -H "$A"; curl -s -X DELETE $U/consumers/7 -H "$A"
+```
+
+Limits: 200 consumers and 5,000 usages per project (409 beyond), 100 fields per request; `direction` needs `fields`. A name is 1-120
+characters, compared exactly (NFC and NFD forms, or Cyrillic look-alikes, are different consumers), trimmed, with no comma, control, invisible (such as U+200B, U+202E) or separator characters; JSON bodies
+reject unknown properties and non-string values for text fields (400). A registry write briefly locks its project
+row (never blocking spec uploads or analyses) and answers 429 with `Retry-After` if it waits more than 5 s. Runs keep the consumers
+they named when they were created; owners in a report are looked up when it is rendered. In the markdown report the "Affected consumers" cell is cut at
+100 characters and then says "+N more".
+
 Errors raised by Tomcat itself (a `%00` in the path, `TRACE`, a malformed request line) are Tomcat's own HTML or
 empty 400 responses, not the JSON body. A blank `APIGUARDIAN_ADMIN_KEY` means no admin exists: only project keys
 work, and projects can then not be created. The default database password `changeme` in `application.yml` is for
@@ -103,7 +126,10 @@ characters; any other `X-API-Key` is refused with 401 without a database query.
 
 Limits: an analysis is refused (400 `INVALID_SPEC`) when it finds more than 10,000 changes
 (`apiguardian.analysis.max-changes`; the 600-endpoint probe has 3,600), at most 4 analyses run at once and another
-waits up to 10 s, then gets 429 `RATE_LIMITED`. Bodies over 12 MB get 413 (chunked bodies are counted as they are read, only for callers with a valid key), specs over 5 MB get 400, and each key gets 429 with `Retry-After` after
+waits up to 10 s, then gets 429 `RATE_LIMITED`. Every 429 from the server's own checks (analyses, a busy consumer
+registry) carries `Retry-After: 5`. An analysis whose changes name more than 200,000 consumers in total (or 5,000,000
+characters of names; each change names every consumer it hits) is refused with 400 `INVALID_SPEC` and stores nothing
+(`apiguardian.analysis.max-consumer-names`, `max-consumer-chars`; the 3,600-change probe with 10 consumers uses 36,000). Bodies over 12 MB get 413 (chunked bodies are counted as they are read, only for callers with a valid key), specs over 5 MB get 400, and each key gets 429 with `Retry-After` after
 `per-minute` requests. Every error is JSON: `{"timestamp","status","error","message","path"}`.
 
 Behind a TLS-terminating proxy, set `SERVER_FORWARD_HEADERS_STRATEGY=framework` (and make the proxy set
@@ -162,13 +188,13 @@ Architecture and the reasons behind the main decisions: [docs/architecture.md](d
 
 ## Quality numbers (measured)
 
-- Tests: 118 core + 12 CLI, all passing. 80+ spec-pair cases; a test checks that every change type has one.
+- Tests: 132 core + 12 CLI, all passing. 80+ spec-pair cases; a test checks that every change type has one.
 - Hostile input: a YAML alias bomb is rejected (exit 2) in about 3 s; PR comments are capped to stay under GitHub's limit.
 - Coverage (JaCoCo, from the last full `mvn verify` of this build): core 94.8% lines / 85.1% branches, server
   95.9% lines / 87.0% branches. Reports: `core/target/site/jacoco/index.html`, `server/target/site/jacoco/index.html`.
 - Speed: a generated 600-endpoint spec with 40 interlinked, self-referencing schemas diffs in about 3.8 s
   including JVM start.
-- Server: 80 tests (HTTP, filter and unit tests, run on embedded PostgreSQL, no Docker needed); the server jar was started
+- Server: 109 tests (HTTP, filter and unit tests, run on embedded PostgreSQL, no Docker needed); the server jar was started
   against embedded PostgreSQL and answered `/health` and a full project, key, analysis, report round trip.
 - Not yet run on real public specs (Stripe, GitHub). That needs network access and is the next validation step.
 
@@ -180,8 +206,8 @@ Architecture and the reasons behind the main decisions: [docs/architecture.md](d
 - Recursive schemas are cut at the first repeat; the repeated part is not compared.
 - A renamed parameter is reported as removed plus added (rename detection is a later phase).
 - `exclusiveMinimum/Maximum`, `readOnly/writeOnly` and `style/explode` are not compared.
-- The server has no consumer endpoints yet (impact needs a `consumers.yml` through the CLI), does not post to
-  GitHub, and has no dashboard. Analysis is synchronous.
+- The server does not read `.apiguardian-consumer.yml` files or notify owners, does not post to GitHub, and has no
+  dashboard. Analysis is synchronous.
 - A format change compares only a small list of known widenings (`int32` to `int64`, `float` to `double`).
 
 ## License

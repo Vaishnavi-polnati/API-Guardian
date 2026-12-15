@@ -483,12 +483,18 @@ class PipelineTest {
         for (int i = 0; i < 400; i++) {
             props.append(i == 0 ? "" : ", ").append("field").append(i).append(": {type: string}");
         }
+        // an unbounded consumers file: 200 consumers with very long names and owners
+        List<ConsumerUsage> usages = new java.util.ArrayList<>();
+        for (int i = 0; i < 200; i++) {
+            usages.add(new ConsumerUsage(String.format("%03d", i) + "n".repeat(500), "o".repeat(600) + "@x.io",
+                    HttpMethod.GET, "/x", null, null));
+        }
         var r = ApiGuardian.analyze(Fx.parse(rs(obj(props.toString()))), Fx.parse(rs("{type: object, properties: {}}")),
-                GuardianConfig.defaults(), List.of(), null, List.of());
+                GuardianConfig.defaults(), usages, null, List.of());
         assertThat(r.summary().breaking()).isEqualTo(400);
         String md = new MarkdownRenderer().render(r, RenderOptions.defaults());
         assertThat(md.length()).isLessThan(65_536);
-        assertThat(md).contains("and 350 more");
+        assertThat(md).contains("and 350 more").contains("and 150 more");
     }
 
     @Test

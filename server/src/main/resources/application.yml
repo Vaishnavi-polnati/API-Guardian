@@ -59,3 +59,6 @@ apiguardian:
     max-concurrent: 4
     wait-seconds: 10
     max-changes: 10000
+    # all consumer names across all changes of one analysis (names x changes multiplies): count and characters
+    max-consumer-names: 200000
+    max-consumer-chars: 5000000
