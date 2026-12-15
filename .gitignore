@@ -1,0 +1,8 @@
+target/
+.idea/
+*.iml
+.vscode/
+node_modules/
+*.log
+base.yaml
+report.md

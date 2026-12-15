@@ -1,0 +1,189 @@
+# API Guardian
+
+A CI check that tells you **which apps your API change will break, before you merge it.**
+
+A developer renames a response field or makes a parameter required. The API's own tests pass, but other
+applications that depend on it break in production. API Guardian compares the old and new OpenAPI spec on every
+pull request, classifies each difference as **BREAKING**, **RISKY** or **SAFE** (request and response are judged
+differently), names the registered consumers that would be hit, suggests the semver bump, and fails the check.
+
+```
+$ apiguardian diff samples/user-service-v1.yaml samples/user-service-v2-breaking.yaml --consumers samples/consumers.yml
+
+BREAKING (3)
+  ✗ POST /users  request.application/json  Request field "tenant" was added and is required
+      affects: Admin Dashboard
+  ✗ GET /users/{id}  response.200.application/json  Response field "email" was removed
+      affects: Admin Dashboard, Billing Service
+  ✗ GET /users/{id}  response.200.application/json  Response field "name" was removed
+      affects: Admin Dashboard, Mobile App
+
+Result: FAILED (3 breaking, 0 risky, 1 safe)      # exit code 1
+```
+
+## Status
+
+This repository implements **phases 0-5** of the project guide: core library, rules, CLI, reports, semver
+suggestion, consumer impact (from a local file), the GitHub Actions integration, and the Spring Boot server with
+PostgreSQL storage (projects, API keys, spec versions, analysis runs, reports). Consumer endpoints, GitHub posting
+from the server, the React dashboard and the extras (rename detection, AI notes, drift checks, AWS) are not built yet.
+See [Limitations](#limitations).
+
+## Quick start
+
+Requires Java 21 and Maven.
+
+```bash
+mvn verify                                   # build, run all tests, create cli/target/api-guardian-cli.jar
+java -jar cli/target/api-guardian-cli.jar diff old.yaml new.yaml
+```
+
+| Option | Meaning |
+|---|---|
+| `--format console\|json\|markdown` | Report format (default console) |
+| `--output <file>` | Write the report to a file |
+| `--fail-on breaking\|risky\|none` | Threshold for exit code 1 (default breaking) |
+| `--config <file>` | `apiguardian.yml`: severity overrides, ignored paths, default threshold |
+| `--consumers <file>` | `consumers.yml`: which apps use which endpoints and fields |
+| `--include-safe`, `--include-docs` | Show safe / documentation-only changes in console output |
+| `--no-color` | Plain output |
+
+Exit codes: `0` nothing at or above the threshold, `1` breaking (or risky with `--fail-on risky`) changes found,
+`2` a spec could not be parsed or the command was used wrongly. An unreadable spec never passes silently.
+`apiguardian validate <spec>` only checks that a spec parses. `apiguardian version` prints the version.
+
+## Server
+
+A REST service (`server/`, Spring Boot 3, PostgreSQL 16, Flyway) that stores projects, spec versions and analysis
+runs behind API keys. Analysis runs synchronously inside the request. Interactive API docs (no key needed to read
+them): `/swagger-ui.html`, raw OpenAPI at `/v3/api-docs`. Health: `/health`.
+
+**Run locally without Docker** (embedded PostgreSQL, data is lost on exit; admin key at least 16 characters):
+
+```bash
+mvn -B -DskipTests install                 # once: puts core in the local repository
+export APIGUARDIAN_ADMIN_KEY=change-me-0123456789
+mvn -pl server spring-boot:test-run        # http://localhost:8080
+```
+
+**Run with Docker** (needs Docker; `Dockerfile` and `docker-compose.yml` were written on a machine without Docker
+and have **not been run**):
+
+```bash
+export APIGUARDIAN_ADMIN_KEY=change-me-0123456789   # compose refuses to start without these two
+export DB_PASSWORD=choose-a-password                # used by the database and the server
+docker compose up --build
+```
+
+The database port is not published (only the server container reaches it). The server healthcheck uses bash's
+`/dev/tcp` because the JRE image has no curl or wget; it is as untested as the rest of the compose file.
+
+Without compose, point the jar (`mvn -DskipTests package`, then `java -jar server/target/*.jar`) at your own
+PostgreSQL with `DB_URL`, `DB_USER`, `DB_PASSWORD`. Other settings: `SERVER_PORT`, `DASHBOARD_URL` (the one allowed
+CORS origin, default `http://localhost:5173`), `apiguardian.rate-limit.per-minute` (default 120 per key).
+
+**Use it** (the admin key creates projects and keys; a project key sees only its own project):
+
+```bash
+A="X-API-Key: $APIGUARDIAN_ADMIN_KEY"; U=http://localhost:8080/api/v1
+curl -s -X POST $U/projects -H "$A" -H 'Content-Type: application/json' -d '{"name":"user-service"}'
+# -> {"id":1,...}
+curl -s -X POST $U/projects/1/api-keys -H "$A" -H 'Content-Type: application/json' -d '{"label":"ci"}'
+# -> {"key":"ag_..."}  shown once; only its hash is stored. Use it as X-API-Key from CI.
+# a body with two specs as JSON strings: {"baseSpec": "...", "headSpec": "..."}
+curl -s -X POST $U/projects/1/analyses -H "$A" -H 'Content-Type: application/json' --data-binary @analysis.json
+curl -s -H "$A" "$U/analyses/1/report?format=markdown"      # also json, console
+```
+
+Errors raised by Tomcat itself (a `%00` in the path, `TRACE`, a malformed request line) are Tomcat's own HTML or
+empty 400 responses, not the JSON body. A blank `APIGUARDIAN_ADMIN_KEY` means no admin exists: only project keys
+work, and projects can then not be created. The default database password `changeme` in `application.yml` is for
+local development only; `docker-compose.yml` requires `DB_PASSWORD`. Project keys look like `ag_` plus 43 URL-safe
+characters; any other `X-API-Key` is refused with 401 without a database query.
+
+Limits: an analysis is refused (400 `INVALID_SPEC`) when it finds more than 10,000 changes
+(`apiguardian.analysis.max-changes`; the 600-endpoint probe has 3,600), at most 4 analyses run at once and another
+waits up to 10 s, then gets 429 `RATE_LIMITED`. Bodies over 12 MB get 413 (chunked bodies are counted as they are read, only for callers with a valid key), specs over 5 MB get 400, and each key gets 429 with `Retry-After` after
+`per-minute` requests. Every error is JSON: `{"timestamp","status","error","message","path"}`.
+
+Behind a TLS-terminating proxy, set `SERVER_FORWARD_HEADERS_STRATEGY=framework` (and make the proxy set
+`X-Forwarded-Proto` and `X-Forwarded-Host`). Without it the server sees `http://internal-host` as its own origin, so
+a browser POST from the Swagger UI on the public `https://` address looks cross-origin to CORS and is refused. It is
+off by default because anyone who can reach the server directly can forge these headers; turn it on only when the
+proxy is the sole way in.
+
+## Use it on pull requests
+
+Copy `.github/workflows/api-guardian-check.yml` into the API repo, replace `OWNER`, and publish a release jar
+(push a `v*` tag: `release.yml` attaches `api-guardian-cli.jar`). The check posts one PR comment and **updates the
+same comment** on every push (hidden marker `<!-- api-guardian -->`). Make it required: see
+[docs/github-setup.md](docs/github-setup.md).
+
+## Consumers
+
+```yaml
+consumers:
+  - name: Billing Service
+    owner: billing-team@example.com
+    uses:
+      - { method: GET, path: "/users/{id}", response: [id, email] }   # quote paths that contain { }
+```
+
+A use without `request`/`response` lists means "this consumer is hit by any change on the endpoint". A change on
+a nested field matches a parent or child path (`user` matches `user.address.city`). Changes that hit every caller
+(a new required parameter, a removed endpoint, a new security requirement) name every consumer of that endpoint.
+
+## Rules
+
+43 change types, direction-aware. Full table with reasons: [docs/rules.md](docs/rules.md). Examples:
+
+| Change | Request | Response |
+|---|---|---|
+| Required property added | BREAKING | SAFE |
+| Property removed | RISKY (BREAKING if `additionalProperties: false`) | BREAKING |
+| Enum value added | SAFE | RISKY |
+| Enum value removed | BREAKING | SAFE |
+| Becomes nullable | SAFE | BREAKING |
+
+Override any of them in `apiguardian.yml` (`samples/apiguardian.yml`).
+
+## Layout
+
+```
+core/     plain Java 21 library, no framework: parser, model, diff, rules, impact, semver, reports
+cli/      Picocli command line, packaged as a fat jar
+server/   Spring Boot REST service over core, PostgreSQL storage
+samples/  demo specs, consumers file, config
+docs/     architecture, rules, decisions, GitHub setup; docs/superpowers/plans: the phase 5 design plan
+```
+
+Architecture and the reasons behind the main decisions: [docs/architecture.md](docs/architecture.md),
+[docs/decisions.md](docs/decisions.md).
+
+## Quality numbers (measured)
+
+- Tests: 118 core + 12 CLI, all passing. 80+ spec-pair cases; a test checks that every change type has one.
+- Hostile input: a YAML alias bomb is rejected (exit 2) in about 3 s; PR comments are capped to stay under GitHub's limit.
+- Coverage (JaCoCo, from the last full `mvn verify` of this build): core 94.8% lines / 85.1% branches, server
+  95.9% lines / 87.0% branches. Reports: `core/target/site/jacoco/index.html`, `server/target/site/jacoco/index.html`.
+- Speed: a generated 600-endpoint spec with 40 interlinked, self-referencing schemas diffs in about 3.8 s
+  including JVM start.
+- Server: 80 tests (HTTP, filter and unit tests, run on embedded PostgreSQL, no Docker needed); the server jar was started
+  against embedded PostgreSQL and answered `/health` and a full project, key, analysis, report round trip.
+- Not yet run on real public specs (Stripe, GitHub). That needs network access and is the next validation step.
+
+## Limitations
+
+- OpenAPI 3.0 and 3.1, plus Swagger 2.0 through swagger-parser's converter. No GraphQL, gRPC or AsyncAPI.
+- Only local `#/components/...` references are followed. Remote `$ref`s are never fetched (SSRF) and are
+  reported as warnings, so a change inside a remote file is not seen.
+- Recursive schemas are cut at the first repeat; the repeated part is not compared.
+- A renamed parameter is reported as removed plus added (rename detection is a later phase).
+- `exclusiveMinimum/Maximum`, `readOnly/writeOnly` and `style/explode` are not compared.
+- The server has no consumer endpoints yet (impact needs a `consumers.yml` through the CLI), does not post to
+  GitHub, and has no dashboard. Analysis is synchronous.
+- A format change compares only a small list of known widenings (`int32` to `int64`, `float` to `double`).
+
+## License
+
+MIT, see [LICENSE](LICENSE).

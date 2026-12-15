@@ -1,0 +1,43 @@
+openapi: 3.0.3
+info:
+  title: User Service
+  version: 1.4.1
+paths:
+  /users/{id}:
+    get:
+      operationId: getUser
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, fullName]
+                properties:
+                  id:       { type: integer }
+                  fullName: { type: string }
+        "404":
+          description: Not found
+  /users:
+    post:
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, tenant]
+              properties:
+                email:    { type: string }
+                password: { type: string }
+                tenant:   { type: string }
+      responses:
+        "201":
+          description: Created

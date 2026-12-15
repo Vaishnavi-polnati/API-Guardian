@@ -1,0 +1,39 @@
+# Written on a machine without Docker: never run, untested.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: apiguardian
+      POSTGRES_USER: apiguardian
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    # no published port: only the server container reaches the database
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U apiguardian -d apiguardian"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/apiguardian
+      DB_USER: apiguardian
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+      APIGUARDIAN_ADMIN_KEY: ${APIGUARDIAN_ADMIN_KEY:?set APIGUARDIAN_ADMIN_KEY (at least 16 characters)}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["8080:8080"]
+    # the JRE image has no curl or wget; bash's /dev/tcp does the request
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
+
+volumes:
+  pgdata:

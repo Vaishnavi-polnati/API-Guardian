@@ -1,0 +1,7 @@
+# Optional rule configuration. Keys are change types (see docs/rules.md).
+rules:
+  ENUM_VALUE_ADDED: SAFE        # downgrade a RISKY rule
+  OPERATION_ID_CHANGED: IGNORE  # drop a rule completely
+ignorePaths:
+  - /internal/**
+failOn: breaking                # or risky

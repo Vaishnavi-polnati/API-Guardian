@@ -1,0 +1,13 @@
+# Paths contain {braces}, so quote them when using flow style ({ ... }).
+consumers:
+  - name: Mobile App
+    uses:
+      - { method: GET, path: "/users/{id}", response: [id, name] }
+  - name: Billing Service
+    owner: billing-team@example.com
+    uses:
+      - { method: GET, path: "/users/{id}", response: [id, email] }
+  - name: Admin Dashboard
+    uses:
+      - { method: GET, path: "/users/{id}" }
+      - { method: POST, path: /users }

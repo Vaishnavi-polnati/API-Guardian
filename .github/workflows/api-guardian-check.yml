@@ -1,0 +1,57 @@
+# Example: how a repository that owns an openapi.yaml uses API Guardian on every pull request.
+# Copy this file into the API repo and replace OWNER with the account that publishes the release jar.
+name: API Guardian
+
+on:
+  pull_request:
+    paths:
+      - 'openapi.yaml'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Get base spec
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: git show "origin/${BASE_REF}:openapi.yaml" > base.yaml
+
+      - name: Download API Guardian
+        run: curl -fsSL -o ag.jar https://github.com/OWNER/api-guardian/releases/latest/download/api-guardian-cli.jar
+
+      - name: Run check
+        id: guard
+        run: java -jar ag.jar diff base.yaml openapi.yaml --format markdown --output report.md --fail-on breaking
+        continue-on-error: true
+
+      - name: Find the earlier comment
+        id: existing
+        uses: peter-evans/find-comment@v3
+        with:
+          issue-number: ${{ github.event.pull_request.number }}
+          body-includes: '<!-- api-guardian -->'
+
+      - name: Create or update the PR comment
+        uses: peter-evans/create-or-update-comment@v4
+        with:
+          comment-id: ${{ steps.existing.outputs.comment-id }}
+          issue-number: ${{ github.event.pull_request.number }}
+          body-path: report.md
+          edit-mode: replace
+
+      - name: Fail if the check failed
+        if: steps.guard.outcome == 'failure'
+        run: exit 1

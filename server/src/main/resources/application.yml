@@ -1,0 +1,61 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/apiguardian}
+    username: ${DB_USER:apiguardian}
+    password: ${DB_PASSWORD:changeme}
+    hikari:
+      data-source-properties:
+        # PostgreSQL's error detail quotes row values: spec content and key hashes must not reach the logs
+        logServerErrorDetail: false
+        # one multi-row INSERT per batch of detected changes
+        reWriteBatchedInserts: true
+  jpa:
+    hibernate.ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc.batch_size: 50
+        order_inserts: true
+    open-in-view: false
+  flyway:
+    enabled: true
+  mvc:
+    formcontent:
+      filter:
+        enabled: false # API is JSON only; the filter would read PUT/PATCH/DELETE form bodies before auth and limits
+  servlet:
+    multipart:
+      enabled: false # no endpoint takes multipart
+  jackson:
+    deserialization:
+      # otherwise "failOn": 1 silently means RISKY
+      fail-on-numbers-for-enums: true
+
+logging:
+  level:
+    # Logs every expected race (duplicate upload, pool timeout) at ERROR with the SQL error text. The exception
+    # still reaches GlobalExceptionHandler, which logs unexpected ones with their stack and conflicts as a warning.
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: "OFF"
+
+server:
+  error:
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health
+
+apiguardian:
+  security:
+    admin-key: ${APIGUARDIAN_ADMIN_KEY:}
+  cors:
+    allowed-origin: ${DASHBOARD_URL:http://localhost:5173}
+  rate-limit:
+    per-minute: 120
+  analysis:
+    # analyses running at once, how long another waits for a turn, and the most changes one analysis may store
+    max-concurrent: 4
+    wait-seconds: 10
+    max-changes: 10000

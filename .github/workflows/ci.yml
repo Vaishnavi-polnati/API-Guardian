@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build and test (JaCoCo report included)
+        run: mvn -B verify
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-core
+          path: core/target/site/jacoco
+
+      - name: Upload CLI jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-guardian-cli
+          path: cli/target/api-guardian-cli.jar
+
+      - name: Dogfood - the demo specs must fail and pass as expected
+        run: |
+          java -jar cli/target/api-guardian-cli.jar diff samples/user-service-v1.yaml samples/user-service-v2-fixed.yaml
+          if java -jar cli/target/api-guardian-cli.jar diff samples/user-service-v1.yaml samples/user-service-v2-breaking.yaml; then
+            echo "expected the breaking sample to fail"; exit 1
+          fi
