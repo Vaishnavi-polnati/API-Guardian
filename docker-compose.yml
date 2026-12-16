@@ -23,6 +23,11 @@ services:
       DB_USER: apiguardian
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
       APIGUARDIAN_ADMIN_KEY: ${APIGUARDIAN_ADMIN_KEY:?set APIGUARDIAN_ADMIN_KEY (at least 16 characters)}
+      # GitHub: all optional; a token for PR comments, or an App (id + key) plus the webhook secret
+      APIGUARDIAN_GITHUB_TOKEN: ${APIGUARDIAN_GITHUB_TOKEN:-}
+      GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+      GITHUB_PRIVATE_KEY: ${GITHUB_PRIVATE_KEY:-}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
     depends_on:
       db:
         condition: service_healthy

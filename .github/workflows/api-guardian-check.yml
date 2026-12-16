@@ -1,5 +1,5 @@
 # Example: how a repository that owns an openapi.yaml uses API Guardian on every pull request.
-# Copy this file into the API repo and replace OWNER with the account that publishes the release jar.
+# Copy this file into the API repo and the release jar comes from Vaishnavi-polnati/api-guardian (change it if you publish your own).
 name: API Guardian
 
 on:
@@ -30,7 +30,7 @@ jobs:
         run: git show "origin/${BASE_REF}:openapi.yaml" > base.yaml
 
       - name: Download API Guardian
-        run: curl -fsSL -o ag.jar https://github.com/OWNER/api-guardian/releases/latest/download/api-guardian-cli.jar
+        run: curl -fsSL -o ag.jar https://github.com/Vaishnavi-polnati/api-guardian/releases/latest/download/api-guardian-cli.jar
 
       - name: Run check
         id: guard

@@ -41,7 +41,7 @@ public class SecurityConfig {
                 .addFilterAfter(new LimitFilter(perMinute, json), ApiKeyFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers("/health", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs/**")
+                        .requestMatchers("/health", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs/**", "/webhooks/github")
                         .permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors

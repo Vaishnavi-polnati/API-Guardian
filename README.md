@@ -55,7 +55,9 @@ Exit codes: `0` nothing at or above the threshold, `1` breaking (or risky with `
 ## Server
 
 A REST service (`server/`, Spring Boot 3, PostgreSQL 16, Flyway) that stores projects, spec versions and analysis
-runs behind API keys. Analysis runs synchronously inside the request. Interactive API docs (no key needed to read
+runs behind API keys. Analysis called through the API runs synchronously inside the request; GitHub webhook
+deliveries are analysed in the background (Phase 7: PR comment, `API Guardian` check run, see
+[docs/github-setup.md](docs/github-setup.md)). Interactive API docs (no key needed to read
 them): `/swagger-ui.html`, raw OpenAPI at `/v3/api-docs`. Health: `/health`.
 
 **Run locally without Docker** (embedded PostgreSQL, data is lost on exit; admin key at least 16 characters):
@@ -140,9 +142,15 @@ proxy is the sole way in.
 
 ## Use it on pull requests
 
-Copy `.github/workflows/api-guardian-check.yml` into the API repo, replace `OWNER`, and publish a release jar
-(push a `v*` tag: `release.yml` attaches `api-guardian-cli.jar`). The check posts one PR comment and **updates the
+Copy `.github/workflows/api-guardian-check.yml` into the API repo, and publish a release jar
+(push a `v*` tag: `release.yml` attaches `api-guardian-cli.jar`; the file downloads it from `Vaishnavi-polnati/api-guardian`). The check posts one PR comment and **updates the
 same comment** on every push (hidden marker `<!-- api-guardian -->`). Make it required: see
+[docs/github-setup.md](docs/github-setup.md).
+
+**With the server:** send `"postToGitHub": true` (plus `prNumber`) on an analysis and the server posts or updates the
+PR comment itself, using `APIGUARDIAN_GITHUB_TOKEN` or a GitHub App (`GITHUB_APP_ID`, `GITHUB_PRIVATE_KEY`). The
+project needs `repoFullName`. A failed post does not fail the request: the 201 response gets one extra `warnings`
+entry (not stored). Example workflow: `samples/workflows/api-guardian-server.yml`; details and the config table in
 [docs/github-setup.md](docs/github-setup.md).
 
 ## Consumers
@@ -194,7 +202,7 @@ Architecture and the reasons behind the main decisions: [docs/architecture.md](d
   95.9% lines / 87.0% branches. Reports: `core/target/site/jacoco/index.html`, `server/target/site/jacoco/index.html`.
 - Speed: a generated 600-endpoint spec with 40 interlinked, self-referencing schemas diffs in about 3.8 s
   including JVM start.
-- Server: 109 tests (HTTP, filter and unit tests, run on embedded PostgreSQL, no Docker needed); the server jar was started
+- Server: 172 tests, Phase 7 (GitHub webhook, check runs, client) included (HTTP, filter and unit tests, run on embedded PostgreSQL, no Docker needed); the server jar was started
   against embedded PostgreSQL and answered `/health` and a full project, key, analysis, report round trip.
 - Not yet run on real public specs (Stripe, GitHub). That needs network access and is the next validation step.
 
@@ -206,8 +214,8 @@ Architecture and the reasons behind the main decisions: [docs/architecture.md](d
 - Recursive schemas are cut at the first repeat; the repeated part is not compared.
 - A renamed parameter is reported as removed plus added (rename detection is a later phase).
 - `exclusiveMinimum/Maximum`, `readOnly/writeOnly` and `style/explode` are not compared.
-- The server does not read `.apiguardian-consumer.yml` files or notify owners, does not post to GitHub, and has no
-  dashboard. Analysis is synchronous.
+- The server does not read `.apiguardian-consumer.yml` files or notify owners, has no dashboard. PR comments come from `postToGitHub` or from the GitHub App webhook (one project per
+  repository; check runs need an App). Analysis through the API is synchronous.
 - A format change compares only a small list of known widenings (`int32` to `int64`, `float` to `double`).
 
 ## License

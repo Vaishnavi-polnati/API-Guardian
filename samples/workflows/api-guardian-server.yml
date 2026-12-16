@@ -1,0 +1,40 @@
+# Example: a repository that owns an openapi.yaml sends both specs to an API Guardian server on every pull request.
+# Secrets: AG_URL (server base URL, no trailing slash), AG_API_KEY (a project key). Variable: AG_PROJECT_ID.
+# The server must know the repo (project repoFullName) and have GitHub configured: it then posts the PR comment.
+name: API Guardian (server)
+
+on:
+  pull_request:
+    paths:
+      - 'openapi.yaml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Analyse on the server
+        env:
+          AG_URL: ${{ secrets.AG_URL }}
+          AG_API_KEY: ${{ secrets.AG_API_KEY }}
+          AG_PROJECT_ID: ${{ vars.AG_PROJECT_ID }}
+          BASE_REF: ${{ github.base_ref }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          git show "origin/${BASE_REF}:openapi.yaml" > base.yaml
+          jq -n --rawfile base base.yaml --rawfile head openapi.yaml \
+             --argjson pr "$PR" --arg sha "$HEAD_SHA" --arg branch "$BRANCH" \
+             '{baseSpec: $base, headSpec: $head, prNumber: $pr, headSha: $sha, branch: $branch, postToGitHub: true}' > body.json
+          curl --fail-with-body -sS -X POST "$AG_URL/api/v1/projects/$AG_PROJECT_ID/analyses" \
+            -H "X-API-Key: $AG_API_KEY" -H 'Content-Type: application/json' --data-binary @body.json > result.json \
+            || { cat result.json; exit 1; }
+          jq -r '.warnings[]' result.json
+          test "$(jq -r .passed result.json)" = "true" || { cat result.json; exit 1; }

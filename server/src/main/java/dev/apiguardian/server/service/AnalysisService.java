@@ -119,9 +119,6 @@ public class AnalysisService {
         }
         requireNamesWithinBudget(result);
         List<String> warnings = new ArrayList<>(result.warnings());
-        if (request.postToGitHub()) {
-            warnings.add("postToGitHub is not supported yet");
-        }
         requireNoNul(result, warnings);
 
         // identical inline contents share one row: store it once, with the branch and sha of the head

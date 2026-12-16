@@ -162,18 +162,16 @@ class AnalysisApiTest extends IntegrationTest {
     }
 
     @Test
-    void warningsArePrefixedStayWholeAndPostToGitHubIsReported() throws Exception {
+    void warningsArePrefixedAndStayWhole() throws Exception {
         // a newline inside the path name ends up inside the parser's warning
         String head = spec("1", "\"/a\\nb\":{\"get\":{}}");
-        Reply posted = analyze(project(null), Map.of("baseSpec", spec("1", ""), "headSpec", head,
-                "postToGitHub", true));
+        Reply posted = analyze(project(null), Map.of("baseSpec", spec("1", ""), "headSpec", head));
 
         assertThat(posted.status()).isEqualTo(201);
         List<String> warnings = new ArrayList<>();
         posted.body().get("warnings").forEach(w -> warnings.add(w.asText()));
-        assertThat(warnings).contains("postToGitHub is not supported yet")
-                .anyMatch(w -> w.startsWith("head: ") && w.contains("/a b"))
-                .allMatch(w -> w.startsWith("head: ") || w.equals("postToGitHub is not supported yet"));
+        assertThat(warnings).anyMatch(w -> w.startsWith("head: ") && w.contains("/a b"))
+                .allMatch(w -> w.startsWith("head: "));
         assertThat(send(get(RUNS + posted.body().get("runId").asLong()), ADMIN_KEY, null).body())
                 .isEqualTo(posted.body());
     }

@@ -72,8 +72,8 @@ public class LimitFilter extends OncePerRequestFilter {
             }
         }
         if (!authenticated && (request.getContentLengthLong() > 0 || request.getHeader("Transfer-Encoding") != null)) {
-            // The body will not be read: answer and close, instead of leaving Tomcat to wait for a client that
-            // keeps sending into a connection nobody reads
+            // Anonymous callers: most are answered before any body is read (the webhook reads its own, capped), so
+            // close instead of leaving Tomcat to wait for a client that keeps sending into a connection nobody reads
             response.setHeader("Connection", "close");
         }
         // Counted as it is read, for authenticated callers only: Tomcat may show a Content-Length next to chunked

@@ -5,12 +5,15 @@ import dev.apiguardian.server.dto.AnalysisResponse;
 import dev.apiguardian.server.entity.AnalysisRun;
 import dev.apiguardian.server.entity.Project;
 import dev.apiguardian.server.exception.ApiException;
+import dev.apiguardian.server.github.GitHubPublisher;
 import dev.apiguardian.server.security.Access;
 import dev.apiguardian.server.service.AnalysisService;
 import dev.apiguardian.server.service.ProjectService;
 import dev.apiguardian.server.service.ReportService;
 import jakarta.validation.Valid;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,9 +32,11 @@ public class AnalysisController {
     private final ReportService reports;
     private final ProjectService projects;
     private final Access access;
+    private final GitHubPublisher github;
 
     public AnalysisController(AnalysisService analyses, ReportService reports, ProjectService projects,
-                              Access access) {
+                              Access access, GitHubPublisher github) {
+        this.github = github;
         this.analyses = analyses;
         this.reports = reports;
         this.projects = projects;
@@ -43,8 +48,21 @@ public class AnalysisController {
                                                     @Valid @RequestBody AnalysisRequest request) {
         access.requireProject(id);
         Project project = projects.require(id);
+        github.requirePostable(project, request);
         AnalysisRun run = analyses.analyze(project, request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(analyses.response(run));
+        AnalysisResponse response = analyses.response(run);
+        if (request.postToGitHub()) {
+            // not persisted: only this response carries it
+            Optional<String> warning = github.post(project, run, request.prNumber());
+            if (warning.isPresent()) {
+                List<String> warnings = new ArrayList<>(response.warnings());
+                warnings.add(warning.get());
+                response = new AnalysisResponse(response.runId(), response.status(), response.passed(),
+                        response.suggestedBump(), response.suggestedVersion(), response.prNumber(),
+                        response.createdAt(), response.summary(), warnings, response.changes());
+            }
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping("/projects/{id}/analyses")

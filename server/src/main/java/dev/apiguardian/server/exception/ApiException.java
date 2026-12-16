@@ -48,6 +48,18 @@ public class ApiException extends RuntimeException {
                 "The project's consumer registry is busy, retry shortly");
     }
 
+    public static ApiException unauthorized(String message) {
+        return new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", message);
+    }
+
+    public static ApiException payloadTooLarge(String message) {
+        return new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "PAYLOAD_TOO_LARGE", message);
+    }
+
+    public static ApiException unavailable(String message) {
+        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE", message);
+    }
+
     public HttpStatus status() {
         return status;
     }
