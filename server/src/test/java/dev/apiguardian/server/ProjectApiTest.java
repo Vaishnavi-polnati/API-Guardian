@@ -232,6 +232,69 @@ class ProjectApiTest extends IntegrationTest {
     }
 
     @Test
+    void meTellsTheCallerItsRole() throws Exception {
+        long id = project(unique());
+        String key = newKey(id).get("key").asText();
+        call(get("/api/v1/me"), ADMIN_KEY).andExpect(status().isOk())
+                .andExpect(jsonPath("$.admin").value(true)).andExpect(jsonPath("$.projectId").isEmpty())
+                .andExpect(jsonPath("$.length()").value(2));
+        call(get("/api/v1/me"), key).andExpect(status().isOk())
+                .andExpect(jsonPath("$.admin").value(false)).andExpect(jsonPath("$.projectId").value(id))
+                .andExpect(jsonPath("$.length()").value(2));
+        expectError(mvc.perform(get("/api/v1/me")), 401, "UNAUTHORIZED", "/api/v1/me");
+        JsonNode doomed = newKey(id);
+        call(delete(BASE + "/" + id + "/api-keys/" + doomed.get("id").asText()), ADMIN_KEY);
+        expectError(call(get("/api/v1/me"), doomed.get("key").asText()), 401, "UNAUTHORIZED", "/api/v1/me");
+        expectError(call(get("/api/v1/me"), "ag_wrong"), 401, "UNAUTHORIZED", "/api/v1/me");
+    }
+
+    @Test
+    void keysAreListedNewestFirstWithoutSecrets() throws Exception {
+        long id = project(unique());
+        long other = project(unique());
+        JsonNode first = newKey(id);
+        JsonNode second = newKey(id);
+        String ownKey = first.get("key").asText();
+        String foreignKey = newKey(other).get("key").asText();
+        call(delete(BASE + "/" + id + "/api-keys/" + second.get("id").asText()), ADMIN_KEY);
+        String url = BASE + "/" + id + "/api-keys";
+
+        for (String caller : new String[] {ADMIN_KEY, ownKey}) {
+            JsonNode list = body(call(get(url), caller).andExpect(status().isOk()));
+            assertThat(list).hasSize(2);
+            assertThat(list.get(0).get("id").asLong()).isEqualTo(second.get("id").asLong());
+            assertThat(list.get(0).get("revoked").asBoolean()).isTrue();
+            assertThat(list.get(1).get("revoked").asBoolean()).isFalse();
+            assertThat(list.get(0).properties()).extracting(java.util.Map.Entry::getKey)
+                    .containsExactly("id", "label", "createdAt", "revoked");
+            assertThat(list.toString()).doesNotContain(ownKey, first.get("key").asText().substring(3))
+                    .doesNotContain("keyHash", ApiKeys.hash(ownKey));
+        }
+        expectError(call(get(url), foreignKey), 403, "FORBIDDEN", url);
+        expectError(call(get(BASE + "/999999/api-keys"), foreignKey), 403, "FORBIDDEN", BASE + "/999999/api-keys");
+        expectError(call(get(BASE + "/999999/api-keys"), ADMIN_KEY), 404, "PROJECT_NOT_FOUND",
+                BASE + "/999999/api-keys");
+        expectError(mvc.perform(get(url)), 401, "UNAUTHORIZED", url);
+        expectError(call(get(url), second.get("key").asText()), 401, "UNAUTHORIZED", url);
+    }
+
+    @Test
+    void corsPreflightAllowsTheDashboardMethodsAndHeaders() throws Exception {
+        for (String method : new String[] {"GET", "POST", "PUT", "DELETE"}) {
+            mvc.perform(options(BASE + "/1/api-keys").header("Origin", "http://localhost:5173")
+                            .header("Access-Control-Request-Method", method)
+                            .header("Access-Control-Request-Headers", "X-API-Key, Content-Type"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
+                    .andExpect(header().string("Access-Control-Allow-Headers", "X-API-Key, Content-Type"));
+            mvc.perform(options(BASE).header("Origin", "http://evil.example")
+                            .header("Access-Control-Request-Method", method))
+                    .andExpect(status().isForbidden())
+                    .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+        }
+    }
+
+    @Test
     void healthStaysPublicWithABadKey() throws Exception {
         call(get("/health"), "ag_wrong").andExpect(status().isOk());
     }

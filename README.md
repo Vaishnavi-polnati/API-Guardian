@@ -23,10 +23,11 @@ Result: FAILED (3 breaking, 0 risky, 1 safe)      # exit code 1
 
 ## Status
 
-This repository implements **phases 0-6** of the project guide: core library, rules, CLI, reports, semver
+This repository implements **phases 0-8** of the project guide: core library, rules, CLI, reports, semver
 suggestion, consumer impact (from a local file), the GitHub Actions integration, and the Spring Boot server with
 PostgreSQL storage (projects, API keys, spec versions, analysis runs, reports) and a consumer registry whose
-usages show up as impact in every analysis. GitHub posting from the server, the React dashboard and the extras (rename detection, AI notes, drift checks, AWS) are not built yet.
+usages show up as impact in every analysis, GitHub posting from the server (webhook, check runs, PR comments) and the React dashboard. The extras (rename detection, AI notes, drift checks, AWS) are not built yet.
+Phase 8 status: done (dashboard in `dashboard/`).
 See [Limitations](#limitations).
 
 ## Quick start
@@ -95,6 +96,9 @@ curl -s -X POST $U/projects/1/api-keys -H "$A" -H 'Content-Type: application/jso
 # a body with two specs as JSON strings: {"baseSpec": "...", "headSpec": "..."}
 curl -s -X POST $U/projects/1/analyses -H "$A" -H 'Content-Type: application/json' --data-binary @analysis.json
 curl -s -H "$A" "$U/analyses/1/report?format=markdown"      # also json, console
+curl -s -H "$A" $U/me                                         # -> {"admin":true,"projectId":null}; a project key gets its projectId
+curl -s -H "$A" $U/projects/1/api-keys                       # id, label, createdAt, revoked (newest first, max 200); never the key
+# analysis responses also carry baseSpecId and headSpecId (the stored specs compared)
 ```
 
 **Consumers and impact** (register who uses which endpoint and field; every later analysis names the consumers a
@@ -139,6 +143,13 @@ Behind a TLS-terminating proxy, set `SERVER_FORWARD_HEADERS_STRATEGY=framework` 
 a browser POST from the Swagger UI on the public `https://` address looks cross-origin to CORS and is refused. It is
 off by default because anyone who can reach the server directly can forge these headers; turn it on only when the
 proxy is the sole way in.
+
+## Dashboard
+
+A React app in [dashboard/](dashboard/README.md) shows projects, runs, spec history and diffs, the consumer registry
+and matrix, and settings (including API keys). Run it with `cd dashboard && npm ci && npm run dev` (node 22.22+ or 24.15+), set
+`VITE_API_URL` to the server and the server's `DASHBOARD_URL` to the dashboard origin, then sign in by pasting an API key.
+`npm run build` produces static files for any web host.
 
 ## Use it on pull requests
 
@@ -187,6 +198,7 @@ Override any of them in `apiguardian.yml` (`samples/apiguardian.yml`).
 core/     plain Java 21 library, no framework: parser, model, diff, rules, impact, semver, reports
 cli/      Picocli command line, packaged as a fat jar
 server/   Spring Boot REST service over core, PostgreSQL storage
+dashboard/ React single-page app for the server (static build, see dashboard/README.md)
 samples/  demo specs, consumers file, config
 docs/     architecture, rules, decisions, GitHub setup; docs/superpowers/plans: the phase 5 design plan
 ```
@@ -202,8 +214,9 @@ Architecture and the reasons behind the main decisions: [docs/architecture.md](d
   95.9% lines / 87.0% branches. Reports: `core/target/site/jacoco/index.html`, `server/target/site/jacoco/index.html`.
 - Speed: a generated 600-endpoint spec with 40 interlinked, self-referencing schemas diffs in about 3.8 s
   including JVM start.
-- Server: 172 tests, Phase 7 (GitHub webhook, check runs, client) included (HTTP, filter and unit tests, run on embedded PostgreSQL, no Docker needed); the server jar was started
+- Server: 175 tests, Phase 7 (GitHub webhook, check runs, client) included (HTTP, filter and unit tests, run on embedded PostgreSQL, no Docker needed); the server jar was started
   against embedded PostgreSQL and answered `/health` and a full project, key, analysis, report round trip.
+- Dashboard: 107 tests (Vitest, API mocked), `npm run lint` and `npm run build` clean; diffing two 20,000-line specs took under 1 s in the jsdom tests.
 - Not yet run on real public specs (Stripe, GitHub). That needs network access and is the next validation step.
 
 ## Limitations
@@ -214,7 +227,7 @@ Architecture and the reasons behind the main decisions: [docs/architecture.md](d
 - Recursive schemas are cut at the first repeat; the repeated part is not compared.
 - A renamed parameter is reported as removed plus added (rename detection is a later phase).
 - `exclusiveMinimum/Maximum`, `readOnly/writeOnly` and `style/explode` are not compared.
-- The server does not read `.apiguardian-consumer.yml` files or notify owners, has no dashboard. PR comments come from `postToGitHub` or from the GitHub App webhook (one project per
+- The server does not read `.apiguardian-consumer.yml` files or notify owners. PR comments come from `postToGitHub` or from the GitHub App webhook (one project per
   repository; check runs need an App). Analysis through the API is synchronous.
 - A format change compares only a small list of known widenings (`int32` to `int64`, `float` to `double`).
 

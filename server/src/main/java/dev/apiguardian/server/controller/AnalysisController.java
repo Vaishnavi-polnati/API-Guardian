@@ -59,7 +59,8 @@ public class AnalysisController {
                 warnings.add(warning.get());
                 response = new AnalysisResponse(response.runId(), response.status(), response.passed(),
                         response.suggestedBump(), response.suggestedVersion(), response.prNumber(),
-                        response.createdAt(), response.summary(), warnings, response.changes());
+                        response.createdAt(), response.summary(), warnings, response.baseSpecId(),
+                        response.headSpecId(), response.changes());
             }
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(response);

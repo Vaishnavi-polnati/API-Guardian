@@ -2,6 +2,7 @@ package dev.apiguardian.server.controller;
 
 import dev.apiguardian.server.dto.ApiKeyRequest;
 import dev.apiguardian.server.dto.ApiKeyResponse;
+import dev.apiguardian.server.dto.ApiKeySummary;
 import dev.apiguardian.server.dto.ProjectRequest;
 import dev.apiguardian.server.dto.ProjectResponse;
 import dev.apiguardian.server.security.Access;
@@ -69,6 +70,12 @@ public class ProjectController {
                                     @Valid @RequestBody(required = false) ApiKeyRequest request) {
         access.requireAdmin();
         return projects.createKey(id, request == null ? null : request.label());
+    }
+
+    @GetMapping("/{id}/api-keys")
+    public List<ApiKeySummary> listKeys(@PathVariable long id) {
+        access.requireProject(id);
+        return projects.listKeys(id);
     }
 
     @DeleteMapping("/{id}/api-keys/{keyId}")

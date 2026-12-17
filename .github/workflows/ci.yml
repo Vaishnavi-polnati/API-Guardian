@@ -41,3 +41,23 @@ jobs:
           if java -jar cli/target/api-guardian-cli.jar diff samples/user-service-v1.yaml samples/user-service-v2-breaking.yaml; then
             echo "expected the breaking sample to fail"; exit 1
           fi
+
+  dashboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high

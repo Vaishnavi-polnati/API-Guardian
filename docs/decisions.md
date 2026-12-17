@@ -46,4 +46,12 @@ Short notes on where this implementation differs from the project guide, and why
 | Phase 7: one project per repository; with two or more the webhook creates one `failure` check and does nothing else | Two projects would share the check name and comment marker, and the last to finish could hide a breaking change. Cost: a monorepo with several specs is not supported yet |
 | Phase 7: the head spec is read from the base repository, never the fork | GitHub serves PR head commits through the base repo; a private fork's 404 would otherwise look like "spec removed" and pass |
 | Phase 7: the anonymous webhook body is read by at most 8 requests at once (503, `Retry-After: 5`) | A slow trickle could otherwise hold every Tomcat worker. A buffering proxy or IP allowlist is the real fix |
-
+| Phase 8: the dashboard is static files served by any web server, not embedded in the Spring Boot jar | Keeps the Maven build free of node and lets Phase 10 pick S3/CloudFront. Cost: two deployables instead of one |
+| Phase 8: sign-in is "paste an API key"; the role comes from a new `GET /api/v1/me` | Admin and project keys both work and the UI need not guess from failed calls. Cost: one extra endpoint |
+| Phase 8: read-only `GET /projects/{id}/api-keys` (id, label, createdAt, revoked, never the hash) | Project keys cannot list projects, so Settings needs it to show and revoke keys. Cost: one extra endpoint |
+| Phase 8: the diff viewer shows a line diff of the two stored spec texts next to the run's change list | Consistent with Phase 7's "annotations on line 1"; no path-to-line mapping. Cost: less precise highlighting |
+| Phase 8: plain CSS modules, no UI kit | Fewer dependencies. Cost: more hand-written CSS |
+| Phase 8: `package.json` overrides rollup with `@rollup/wasm-node` | A Windows application-control policy on the development machine blocks unsigned native addons, so native rollup cannot load. Cost: slightly slower builds |
+| Phase 8: the run page's impact table is derived from the changes' `affectedConsumers` plus the consumer list, not from a separate endpoint | One request fewer and the same data the report shows. Cost: owners shown are the current ones, fetched separately |
+| Phase 8: the line diff matches lines unique on both sides first (patience anchors), runs Myers only on the gaps, and gives up after 2 s on the main thread | Plain Myers blocked 4 to 8 s on two 20,000-line specs, anchors take tens of ms. Cost: a rare pathological pair is refused instead of diffed; no Web Worker |
+| Phase 8: the matrix renders the first 100 endpoints, "show all" up to 500 | 200 consumers x 5,000 endpoints could be a million cells. Cost: larger matrices need the API |

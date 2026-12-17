@@ -1,0 +1,37 @@
+.page { max-width: 1100px; margin: 0 auto; padding: 16px; }
+.header { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px; background: #fff; border-bottom: 1px solid #e5e7eb; }
+.tabs { display: flex; gap: 12px; margin: 12px 0; flex-wrap: wrap; }
+.tabs a { padding: 4px 8px; text-decoration: none; border-bottom: 2px solid transparent; }
+.tabs a[aria-current='page'] { border-bottom-color: var(--brand); font-weight: 600; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; padding: 0; list-style: none; }
+.card { background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 12px; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 0.85em; font-weight: 600; border: 1px solid; }
+.BREAKING { color: #991b1b; background: #fee2e2; border-color: #991b1b; }
+.RISKY { color: #92400e; background: #fef3c7; border-color: #92400e; }
+.SAFE { color: #166534; background: #dcfce7; border-color: #166534; }
+.Passed { color: #166534; background: #dcfce7; border-color: #166534; }
+.Failed { color: #991b1b; background: #fee2e2; border-color: #991b1b; }
+.Unknown { color: #374151; background: #f3f4f6; border-color: #374151; }
+.modal { border: 1px solid #999; border-radius: 6px; padding: 16px; max-width: 480px; }
+.error { color: #991b1b; }
+.form { display: grid; gap: 8px; max-width: 420px; }
+.form label { display: grid; gap: 2px; }
+.add { background: #dcfce7; color: #166534; }
+.del { background: #fee2e2; color: #991b1b; }
+.scroll { overflow-x: auto; }
+.matrix th:first-child, .matrix td:first-child { position: sticky; left: 0; background: #fff; }
+.matrix td, .matrix th { border: 1px solid #e5e7eb; padding: 4px 8px; vertical-align: top; text-align: left; }
+.table td, .table th { border-bottom: 1px solid #e5e7eb; padding: 4px 8px; text-align: left; vertical-align: top; }
+.secret { font-family: ui-monospace, Consolas, monospace; word-break: break-all; user-select: all; }
+.diffWrap { overflow: auto; max-height: 70vh; border: 2px solid #9ca3af; border-radius: 4px; }
+.diff { border-collapse: collapse; table-layout: fixed; width: 100%; min-width: 640px; font-family: ui-monospace, Consolas, monospace; font-size: 0.85em; }
+.diff th { text-align: left; background: #f3f4f6; position: sticky; top: 0; padding: 2px 6px; }
+.diff td { padding: 0 4px; vertical-align: top; text-align: left; }
+.diff col.cLn { width: 4.5ch; }
+.diff col.cMk { width: 2ch; }
+.ln { text-align: right !important; color: #4b5563; user-select: none; }
+.mk { text-align: center !important; font-weight: 700; }
+.code { white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, Consolas, monospace; }
+.fold { background: #f9fafb; }
+table caption { caption-side: top; text-align: left; font-weight: 600; padding: 4px 0; }
+

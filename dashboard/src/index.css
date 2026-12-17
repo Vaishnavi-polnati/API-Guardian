@@ -1,0 +1,12 @@
+:root { font-family: system-ui, sans-serif; color: #1a1a1a; background: #f6f7f9; --brand: #1d4ed8; }
+body { margin: 0; }
+a { color: var(--brand); }
+:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+table { border-collapse: collapse; width: 100%; background: #fff; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e5e7eb; }
+button, input, select { font: inherit; }
+button { cursor: pointer; padding: 6px 12px; }
+.skip { position: absolute; left: -9999px; top: 0; }
+.skip:focus { left: 8px; top: 8px; z-index: 10; background: #fff; padding: 8px; border: 2px solid var(--brand); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

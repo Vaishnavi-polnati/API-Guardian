@@ -68,6 +68,8 @@ class AnalysisApiTest extends IntegrationTest {
         assertThat(body.get("summary").get("breaking").asInt()).isEqualTo(3);
         assertThat(body.get("prNumber").asInt()).isEqualTo(7);
         assertThat(body.get("createdAt").asText()).endsWith("Z");
+        assertThat(body.get("baseSpecId").asLong()).isPositive().isNotEqualTo(body.get("headSpecId").asLong());
+        assertThat(body.get("headSpecId").asLong()).isPositive();
         assertThat(body.get("changes")).isNotEmpty();
         assertThat(body.get("changes").get(0).properties()).extracting(Map.Entry::getKey).containsExactly(
                 "type", "severity", "direction", "method", "path", "location", "fieldPath", "oldValue",
@@ -101,6 +103,11 @@ class AnalysisApiTest extends IntegrationTest {
         Reply reply = analyze(project, Map.of("baseSpecId", base, "headSpecId", head));
         assertThat(reply.status()).isEqualTo(201);
         assertThat(reply.body().get("summary").get("breaking").asInt()).isEqualTo(3);
+        assertThat(reply.body().get("baseSpecId").asLong()).isEqualTo(base);
+        assertThat(reply.body().get("headSpecId").asLong()).isEqualTo(head);
+        Reply history = send(get(analysesUrl(project)), ADMIN_KEY, null);
+        assertThat(history.body().get(0).get("baseSpecId").asLong()).isEqualTo(base);
+        assertThat(history.body().get(0).get("headSpecId").asLong()).isEqualTo(head);
 
         long foreign = store(project(null), V1);
         long other = project(null);

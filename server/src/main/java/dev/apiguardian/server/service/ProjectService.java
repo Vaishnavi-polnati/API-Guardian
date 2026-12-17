@@ -1,6 +1,7 @@
 package dev.apiguardian.server.service;
 
 import dev.apiguardian.server.dto.ApiKeyResponse;
+import dev.apiguardian.server.dto.ApiKeySummary;
 import dev.apiguardian.server.dto.ProjectRequest;
 import dev.apiguardian.server.entity.ApiKey;
 import dev.apiguardian.server.entity.Project;
@@ -61,6 +62,13 @@ public class ProjectService {
         String key = ApiKeys.generate();
         ApiKey saved = apiKeys.save(new ApiKey(projectId, ApiKeys.hash(key), label));
         return new ApiKeyResponse(saved.getId(), key, saved.getLabel(), saved.getCreatedAt());
+    }
+
+    @Transactional(readOnly = true)
+    public List<ApiKeySummary> listKeys(long projectId) {
+        require(projectId);
+        return apiKeys.findTop200ByProjectIdOrderByCreatedAtDescIdDesc(projectId).stream()
+                .map(k -> new ApiKeySummary(k.getId(), k.getLabel(), k.getCreatedAt(), k.isRevoked())).toList();
     }
 
     @Transactional
