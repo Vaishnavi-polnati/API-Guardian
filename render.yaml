@@ -1,0 +1,43 @@
+# Render Blueprint: server (Docker) + dashboard (static). Secrets are typed in Render, never stored here.
+services:
+  - type: web
+    name: api-guardian-server
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    region: frankfurt
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: SPRING_FLYWAY_DEFAULT_SCHEMA
+        value: apiguardian
+      - key: APIGUARDIAN_ADMIN_KEY
+        generateValue: true
+      - key: SERVER_PORT
+        value: "10000"
+      # must equal the dashboard's real address; change it if Render adds a suffix
+      - key: DASHBOARD_URL
+        value: https://api-guardian-dashboard.onrender.com
+
+  - type: web
+    name: api-guardian-dashboard
+    runtime: static
+    rootDir: dashboard
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      # must equal the server's real address; change it and redeploy if Render adds a suffix
+      - key: VITE_API_URL
+        value: https://api-guardian-server.onrender.com
+      - key: NODE_VERSION
+        value: "22"
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
