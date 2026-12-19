@@ -1,19 +1,19 @@
 :root {
   color-scheme: dark;
-  --bg: oklch(0.16 0.025 262);
-  --s1: oklch(0.2 0.03 262);
-  --s2: oklch(0.235 0.032 262);
-  --s3: oklch(0.28 0.036 262);
-  --line: oklch(0.33 0.035 262);
-  --text: oklch(0.94 0.012 250);
-  --muted: oklch(0.76 0.03 255);
-  --accent: oklch(0.82 0.1 232);
-  --on-accent: oklch(0.18 0.04 250);
+  --bg: oklch(0.12 0.004 95);
+  --s1: oklch(0.17 0.008 95);
+  --s2: oklch(0.215 0.012 95);
+  --s3: oklch(0.27 0.018 95);
+  --line: oklch(0.34 0.035 95);
+  --text: oklch(0.96 0.01 95);
+  --muted: oklch(0.77 0.025 95);
+  --accent: oklch(0.88 0.175 95);
+  --on-accent: oklch(0.14 0.02 95);
   --red: oklch(0.76 0.15 25);
-  --amber: oklch(0.83 0.14 80);
+  --amber: oklch(0.75 0.17 52);
   --green: oklch(0.8 0.14 158);
   --red-bg: oklch(0.27 0.075 22);
-  --amber-bg: oklch(0.28 0.055 80);
+  --amber-bg: oklch(0.27 0.07 50);
   --green-bg: oklch(0.27 0.055 160);
   --shadow: 0 12px 28px -14px oklch(0 0 0 / 0.75);
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -25,7 +25,7 @@
   line-height: 1.5;
 }
 * { box-sizing: border-box; scrollbar-color: var(--s3) transparent; }
-body { margin: 0; min-height: 100vh; accent-color: var(--accent); }
+body { margin: 0; background: linear-gradient(160deg, oklch(0.24 0.055 95), var(--bg) 42%) fixed, var(--bg); min-height: 100vh; accent-color: var(--accent); }
 ::selection { background: var(--accent); color: var(--on-accent); }
 h1, h2, h3, h4 { line-height: 1.2; letter-spacing: -0.015em; text-wrap: balance; margin: 1.6em 0 0.6em; }
 h1 { font-size: 1.9rem; font-weight: 800; margin-top: 0; }
@@ -50,8 +50,8 @@ input:hover, select:hover, textarea:hover { border-color: var(--muted); }
 button { cursor: pointer; font-weight: 600; transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.2s var(--ease); }
 button:hover:not(:disabled) { background: var(--s3); border-color: var(--muted); }
 button:active:not(:disabled) { transform: translateY(1px); }
-button[type='submit'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-button[type='submit']:hover:not(:disabled) { background: oklch(0.88 0.08 232); }
+button[type='submit'] { background: linear-gradient(135deg, oklch(0.92 0.17 100), oklch(0.8 0.165 82)); border-color: var(--accent); color: var(--on-accent); }
+button[type='submit']:hover:not(:disabled) { background: oklch(0.93 0.15 100); }
 button:disabled { cursor: not-allowed; opacity: 0.5; }
 summary { cursor: pointer; color: var(--muted); margin: 8px 0; }
 .skip { position: absolute; left: -9999px; top: 0; }
@@ -59,3 +59,4 @@ summary { cursor: pointer; color: var(--muted); margin: 8px 0; }
 .visually-hidden, .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-width: 760px) { main table:not([class]) { display: block; overflow-x: auto; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+button[type='submit']:disabled { background: var(--s2); border-color: var(--line); color: var(--muted); opacity: 1; }

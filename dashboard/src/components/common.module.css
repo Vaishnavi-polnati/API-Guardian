@@ -1,12 +1,12 @@
 .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
-.side { display: flex; flex-direction: column; gap: 24px; padding: 20px 14px; background: var(--s1); border-right: 1px solid var(--line); position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.side { display: flex; flex-direction: column; gap: 24px; padding: 20px 14px; background: linear-gradient(180deg, oklch(0.21 0.045 95), oklch(0.1 0 0) 55%); border-right: 1px solid var(--line); position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 .brand { display: flex; gap: 10px; align-items: center; padding: 0 10px; color: var(--text); text-decoration: none; font-weight: 800; font-size: 1.1rem; }
 .account { margin-top: auto; display: grid; gap: 8px; padding: 0 10px; color: var(--muted); font-size: 0.9rem; }
 .page { width: 100%; max-width: 1120px; margin: 0 auto; padding: 32px clamp(16px, 4vw, 40px) 64px; min-width: 0; animation: rise 0.4s var(--ease); }
 .tabs { display: flex; flex-direction: column; gap: 4px; }
 .tabs a, .navLink { display: block; padding: 8px 10px; border-radius: 8px; color: var(--muted); text-decoration: none; font-weight: 600; }
 .tabs a:hover, .navLink:hover { background: var(--s2); color: var(--text); }
-.tabs a[aria-current='page'], .navLink[aria-current='page'] { background: var(--s3); color: var(--accent); }
+.tabs a[aria-current='page'], .navLink[aria-current='page'] { background: var(--accent); color: var(--on-accent); }
 .repo { display: flex; gap: 12px; flex-wrap: wrap; color: var(--muted); margin: 0 0 24px; }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 16px; padding: 0; list-style: none; }
@@ -39,7 +39,7 @@
 .chips { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0; }
 .chips legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .chips label { display: inline-flex; gap: 6px; align-items: center; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; font-weight: 600; font-size: 0.9rem; }
-.chips label:has(:checked) { background: var(--s3); border-color: var(--accent); }
+.chips label:has(:checked) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .chips label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .changes { padding: 0; margin: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .changes li { box-shadow: none; overflow-wrap: anywhere; }
@@ -75,10 +75,10 @@
 .fold { background: var(--s2); }
 
 .login { display: grid; grid-template-columns: 1.1fr 1fr; min-height: 100vh; }
-.pitch { display: flex; flex-direction: column; justify-content: center; gap: 24px; padding: 48px clamp(24px, 6vw, 96px); background: var(--s1); border-right: 1px solid var(--line); }
+.pitch { display: flex; flex-direction: column; justify-content: center; gap: 24px; padding: 48px clamp(24px, 6vw, 96px); background: linear-gradient(150deg, oklch(0.93 0.17 101), oklch(0.77 0.165 75)); color: var(--on-accent); }
 .pitch p { font-size: clamp(1.6rem, 3vw, 2.6rem); line-height: 1.15; font-weight: 800; letter-spacing: -0.025em; margin: 0; max-width: 16ch; text-wrap: balance; }
 .pitch ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
-.pitch li { display: flex; gap: 12px; align-items: center; color: var(--muted); }
+.pitch li { display: flex; gap: 12px; align-items: center; font-weight: 600; }
 .pitch li > span { min-width: 92px; text-align: center; }
 .door { align-self: center; justify-self: center; width: min(420px, 100%); padding: 32px 24px; animation: rise 0.4s var(--ease); }
 
