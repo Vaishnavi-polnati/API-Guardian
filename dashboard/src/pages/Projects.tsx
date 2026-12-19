@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createProject, deleteProject, getProject, listProjects, listRuns, type Project } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import { errorMessage } from '../api'
-import { formatDate, githubUrl } from '../format'
+import { formatDate, githubUrl, runResult } from '../format'
 import { Empty, ErrorBox, Loading } from '../components/Status'
 import { Modal } from '../components/Modal'
 import { ProjectForm } from '../components/ProjectForm'
@@ -13,8 +13,8 @@ import s from '../components/common.module.css'
 
 function Sparkline({ values }: { values: number[] }) {
   const max = Math.max(1, ...values)
-  const pts = values.map((v, i) => `${(i / Math.max(1, values.length - 1)) * 100},${20 - (v / max) * 18}`).join(' ')
-  return <svg width="100" height="20" role="img" aria-label={`Breaking changes, last ${values.length} runs: ${values.join(', ')}`}><polyline points={pts} fill="none" stroke="#1d4ed8" /></svg>
+  const pts = values.map((v, i) => `${(i / Math.max(1, values.length - 1)) * 100},${46 - (v / max) * 42}`).join(' ')
+  return <svg className={s.spark} viewBox="0 0 100 48" preserveAspectRatio="none" role="img" aria-label={`Breaking changes, last ${values.length} runs: ${values.join(', ')}`}><polygon points={`0,48 ${pts} 100,48`} fill="currentColor" opacity="0.14" /><polyline points={pts} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>
 }
 
 function ProjectCard({ project, admin, onDelete }: { project: Project; admin: boolean; onDelete: (p: Project) => void }) {
@@ -23,14 +23,14 @@ function ProjectCard({ project, admin, onDelete }: { project: Project; admin: bo
   const last = runs.data?.[0]
   const repo = githubUrl(project.repoFullName)
   return (
-    <li className={s.card}>
+    <li className={`${s.card} ${s.project}`} data-result={last ? runResult(last.passed) : undefined}>
       <h2><Link to={`/projects/${project.id}`}>{project.name}</Link></h2>
       <div>{repo ? <a href={repo} target="_blank" rel="noopener noreferrer">{project.repoFullName}</a> : 'No repository'}</div>
       <div>Spec: <code>{project.specPath}</code> | Fail on: {project.failOn}</div>
       <div>
         Last run:{' '}
         {runs.isPending ? 'loading...' : runs.isError ? <span role="alert">Could not load runs: {errorMessage(runs.error)}</span> : last ? (
-          <><ResultBadge passed={last.passed} /> <time dateTime={last.createdAt} title={last.createdAt}>{formatDate(last.createdAt)}</time></>
+          <><ResultBadge passed={last.passed} /> <span className={last.summary.breaking ? s.red : undefined}>{last.summary.breaking} breaking</span> <time dateTime={last.createdAt} title={last.createdAt}>{formatDate(last.createdAt)}</time></>
         ) : 'none yet'}
       </div>
       {runs.data && runs.data.length > 1 && <Sparkline values={[...runs.data].slice(0, 10).reverse().map((r) => r.summary.breaking)} />}

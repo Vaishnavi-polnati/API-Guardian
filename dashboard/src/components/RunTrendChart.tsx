@@ -1,10 +1,10 @@
-import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis, Tooltip, Legend } from 'recharts'
+import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend } from 'recharts'
 import type { AnalysisResponse } from '../api'
 import { formatDate, runResult } from '../format'
+import s2 from './common.module.css'
 
-// shortcut: fixed chart width instead of ResponsiveContainer, upgrade if narrow screens matter
 /** Oldest to newest. Passed/failed as 1/0 bars, breaking count as a line. */
-export function RunTrendChart({ runs, width = 640 }: { runs: AnalysisResponse[]; width?: number }) {
+export function RunTrendChart({ runs, width }: { runs: AnalysisResponse[]; width?: number }) {
   const data = [...runs].reverse().map((r) => ({
     run: `#${r.runId}`,
     passed: r.passed === true ? 1 : 0,
@@ -13,6 +13,18 @@ export function RunTrendChart({ runs, width = 640 }: { runs: AnalysisResponse[];
   }))
   const passed = runs.filter((r) => r.passed === true).length
   const failed = runs.filter((r) => r.passed === false).length
+  const chart = (size?: { width: number; height: number }) => (
+    <ComposedChart {...size} data={data}>
+          <CartesianGrid stroke="var(--line)" vertical={false} />
+          <XAxis dataKey="run" tick={{ fill: 'var(--muted)', fontSize: 12 }} stroke="var(--line)" />
+          <YAxis allowDecimals={false} tick={{ fill: 'var(--muted)', fontSize: 12 }} stroke="var(--line)" />
+          <Tooltip contentStyle={{ background: 'var(--s3)', border: '1px solid var(--line)', borderRadius: 8 }} cursor={{ fill: 'var(--s2)' }} />
+          <Legend />
+          <Bar dataKey="passed" stackId="r" fill="var(--green)" maxBarSize={36} isAnimationActive={false} />
+          <Bar dataKey="failed" stackId="r" fill="var(--red)" maxBarSize={36} isAnimationActive={false} />
+          <Line dataKey="breaking" stroke="var(--accent)" strokeWidth={2} isAnimationActive={false} />
+        </ComposedChart>
+  )
   return (
     <section aria-labelledby="trend-h">
       <h2 id="trend-h">Trend</h2>
@@ -20,17 +32,10 @@ export function RunTrendChart({ runs, width = 640 }: { runs: AnalysisResponse[];
         {runs.length} runs shown: {passed} passed, {failed} failed. Latest run breaking changes:{' '}
         {runs[0]?.summary.breaking ?? 0}.
       </p>
-      <div role="img" aria-label="Chart of passed and failed runs and breaking changes per run, oldest to newest">
-        <ComposedChart width={width} height={220} data={data}>
-          <CartesianGrid strokeDasharray="3 3" />
-          <XAxis dataKey="run" />
-          <YAxis allowDecimals={false} />
-          <Tooltip />
-          <Legend />
-          <Bar dataKey="passed" stackId="r" fill="#166534" isAnimationActive={false} />
-          <Bar dataKey="failed" stackId="r" fill="#991b1b" isAnimationActive={false} />
-          <Line dataKey="breaking" stroke="#1d4ed8" isAnimationActive={false} />
-        </ComposedChart>
+      <div className={s2.panel} role="img" aria-label="Chart of passed and failed runs and breaking changes per run, oldest to newest">
+        {width === undefined && typeof ResizeObserver !== 'undefined' ? (
+          <ResponsiveContainer width="100%" height={260}>{chart()}</ResponsiveContainer>
+        ) : chart({ width: width ?? 640, height: 260 })}
       </div>
       <details>
         <summary>Data table</summary>

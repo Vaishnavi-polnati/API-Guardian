@@ -6,6 +6,7 @@ import { ResultBadge } from '../components/ResultBadge'
 import { Empty, ErrorBox, Loading } from '../components/Status'
 import { RunTrendChart } from '../components/RunTrendChart'
 import { useProjectId } from './ProjectLayout'
+import s from '../components/common.module.css'
 
 export function ProjectOverview() {
   const id = useProjectId()
@@ -13,8 +14,15 @@ export function ProjectOverview() {
   if (runs.isPending) return <Loading what="runs" />
   if (runs.isError) return <ErrorBox error={runs.error} />
   if (runs.data.length === 0) return <Empty>No analysis runs yet.</Empty>
+  const last = runs.data[0]
   return (
     <>
+      <dl className={s.readout} aria-label="Latest run">
+        <div><dt>Latest verdict</dt><dd><ResultBadge passed={last.passed} /></dd></div>
+        <div><dt>Breaking now</dt><dd className={last.summary.breaking ? s.red : undefined}>{last.summary.breaking}</dd></div>
+        <div><dt>Risky now</dt><dd className={last.summary.risky ? s.amber : undefined}>{last.summary.risky}</dd></div>
+        <div><dt>Version bump</dt><dd>{last.suggestedBump ?? '-'}</dd></div>
+      </dl>
       <RunTrendChart runs={runs.data} />
       <section aria-labelledby="runs-h">
         <h2 id="runs-h">Recent runs (latest 100)</h2>

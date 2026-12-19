@@ -6,3 +6,5 @@ node_modules/
 *.log
 base.yaml
 report.md
+
+.env.supabase

@@ -69,20 +69,33 @@ export APIGUARDIAN_ADMIN_KEY=change-me-0123456789
 mvn -pl server spring-boot:test-run        # http://localhost:8080
 ```
 
+**Database (Supabase).** Supabase is hosted PostgreSQL, so only settings change (not yet tried against a real Supabase
+project). Create a project, open **Connect**, and copy the **Session pooler** values (the direct connection is IPv6-only;
+the transaction pooler on port 6543 breaks prepared statements):
+
+```bash
+export DB_URL='jdbc:postgresql://<pooler-host>:5432/postgres?sslmode=require&currentSchema=apiguardian'
+export DB_USER='postgres.<project-ref>'
+export DB_PASSWORD='<database password>'
+export SPRING_FLYWAY_DEFAULT_SCHEMA=apiguardian   # created on first start
+```
+
+Keep the `apiguardian` schema: Supabase's web API exposes `public`, which would publish these tables. Do not add
+`apiguardian` to the exposed schemas. Then run the jar, or compose:
+
 **Run with Docker** (needs Docker; `Dockerfile` and `docker-compose.yml` were written on a machine without Docker
 and have **not been run**):
 
 ```bash
-export APIGUARDIAN_ADMIN_KEY=change-me-0123456789   # compose refuses to start without these two
-export DB_PASSWORD=choose-a-password                # used by the database and the server
+export APIGUARDIAN_ADMIN_KEY=change-me-0123456789   # compose also needs the DB_URL, DB_USER, DB_PASSWORD above
 docker compose up --build
 ```
 
-The database port is not published (only the server container reaches it). The server healthcheck uses bash's
+The server healthcheck uses bash's
 `/dev/tcp` because the JRE image has no curl or wget; it is as untested as the rest of the compose file.
 
-Without compose, point the jar (`mvn -DskipTests package`, then `java -jar server/target/*.jar`) at your own
-PostgreSQL with `DB_URL`, `DB_USER`, `DB_PASSWORD`. Other settings: `SERVER_PORT`, `DASHBOARD_URL` (the one allowed
+Without compose, point the jar (`mvn -DskipTests package`, then `java -jar server/target/*.jar`) at Supabase (or any
+PostgreSQL) with `DB_URL`, `DB_USER`, `DB_PASSWORD`. Other settings: `SERVER_PORT`, `DASHBOARD_URL` (the one allowed
 CORS origin, default `http://localhost:5173`), `apiguardian.rate-limit.per-minute` (default 120 per key).
 
 **Use it** (the admin key creates projects and keys; a project key sees only its own project):
@@ -127,7 +140,7 @@ they named when they were created; owners in a report are looked up when it is r
 Errors raised by Tomcat itself (a `%00` in the path, `TRACE`, a malformed request line) are Tomcat's own HTML or
 empty 400 responses, not the JSON body. A blank `APIGUARDIAN_ADMIN_KEY` means no admin exists: only project keys
 work, and projects can then not be created. The default database password `changeme` in `application.yml` is for
-local development only; `docker-compose.yml` requires `DB_PASSWORD`. Project keys look like `ag_` plus 43 URL-safe
+local development only; `docker-compose.yml` requires `DB_URL`, `DB_USER` and `DB_PASSWORD`. Project keys look like `ag_` plus 43 URL-safe
 characters; any other `X-API-Key` is refused with 401 without a database query.
 
 Limits: an analysis is refused (400 `INVALID_SPEC`) when it finds more than 10,000 changes

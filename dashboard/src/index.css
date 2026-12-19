@@ -1,12 +1,61 @@
-:root { font-family: system-ui, sans-serif; color: #1a1a1a; background: #f6f7f9; --brand: #1d4ed8; }
-body { margin: 0; }
-a { color: var(--brand); }
-:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
-table { border-collapse: collapse; width: 100%; background: #fff; }
-th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e5e7eb; }
-button, input, select { font: inherit; }
-button { cursor: pointer; padding: 6px 12px; }
+:root {
+  color-scheme: dark;
+  --bg: oklch(0.16 0.025 262);
+  --s1: oklch(0.2 0.03 262);
+  --s2: oklch(0.235 0.032 262);
+  --s3: oklch(0.28 0.036 262);
+  --line: oklch(0.33 0.035 262);
+  --text: oklch(0.94 0.012 250);
+  --muted: oklch(0.76 0.03 255);
+  --accent: oklch(0.82 0.1 232);
+  --on-accent: oklch(0.18 0.04 250);
+  --red: oklch(0.76 0.15 25);
+  --amber: oklch(0.83 0.14 80);
+  --green: oklch(0.8 0.14 158);
+  --red-bg: oklch(0.27 0.075 22);
+  --amber-bg: oklch(0.28 0.055 80);
+  --green-bg: oklch(0.27 0.055 160);
+  --shadow: 0 12px 28px -14px oklch(0 0 0 / 0.75);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --sans: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  --mono: 'JetBrains Mono Variable', ui-monospace, Consolas, monospace;
+  font-family: var(--sans);
+  color: var(--text);
+  background: var(--bg);
+  line-height: 1.5;
+}
+* { box-sizing: border-box; scrollbar-color: var(--s3) transparent; }
+body { margin: 0; min-height: 100vh; accent-color: var(--accent); }
+::selection { background: var(--accent); color: var(--on-accent); }
+h1, h2, h3, h4 { line-height: 1.2; letter-spacing: -0.015em; text-wrap: balance; margin: 1.6em 0 0.6em; }
+h1 { font-size: 1.9rem; font-weight: 800; margin-top: 0; }
+h2 { font-size: 1.3rem; font-weight: 700; }
+h3 { font-size: 1.05rem; }
+h4 { font: 600 0.9rem var(--mono); color: var(--muted); margin: 1.2em 0 0.4em; overflow-wrap: anywhere; }
+a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+code, pre { font-family: var(--mono); font-size: 0.88em; overflow-wrap: anywhere; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; background: var(--s1); border: 1px solid var(--line); border-radius: 10px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+tbody tr:last-child > * { border-bottom: 0; }
+thead th { color: var(--muted); font-size: 0.85rem; font-weight: 600; background: var(--s2); }
+thead tr:first-child > :first-child { border-radius: 9px 0 0 0; }
+thead tr:first-child > :last-child { border-radius: 0 9px 0 0; }
+tbody tr:hover > * { background: var(--s2); }
+table caption { caption-side: top; text-align: left; color: var(--muted); font-weight: 600; padding: 4px 0 8px; }
+button, input, select, textarea { font: inherit; color: inherit; background: var(--s2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+input, select, textarea { background: var(--bg); caret-color: var(--accent); }
+input:hover, select:hover, textarea:hover { border-color: var(--muted); }
+button { cursor: pointer; font-weight: 600; transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.2s var(--ease); }
+button:hover:not(:disabled) { background: var(--s3); border-color: var(--muted); }
+button:active:not(:disabled) { transform: translateY(1px); }
+button[type='submit'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button[type='submit']:hover:not(:disabled) { background: oklch(0.88 0.08 232); }
+button:disabled { cursor: not-allowed; opacity: 0.5; }
+summary { cursor: pointer; color: var(--muted); margin: 8px 0; }
 .skip { position: absolute; left: -9999px; top: 0; }
-.skip:focus { left: 8px; top: 8px; z-index: 10; background: #fff; padding: 8px; border: 2px solid var(--brand); }
-.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip:focus { left: 8px; top: 8px; z-index: 10; background: var(--s3); padding: 8px; border-radius: 8px; }
+.visually-hidden, .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 760px) { main table:not([class]) { display: block; overflow-x: auto; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }

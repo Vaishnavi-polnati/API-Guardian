@@ -9,6 +9,7 @@ import { ErrorBox, Loading } from '../components/Status'
 import { ChangeList } from '../components/ChangeList'
 import { ImpactTable } from '../components/ImpactTable'
 import { useProjectId } from './ProjectLayout'
+import s from '../components/common.module.css'
 
 export function RunDetails() {
   const projectId = useProjectId()
@@ -38,19 +39,20 @@ export function RunDetails() {
   if (run.isPending) return <Loading what="run" />
   if (run.isError) return <ErrorBox error={run.error} />
   const r = run.data
+  const textOnly = (r.changes ?? []).filter((c) => c.severity === 'SAFE' && c.type === 'DOC_CHANGED').length
   return (
     <>
       <section aria-labelledby="sum-h">
         <h2 id="sum-h">Run #{r.runId}</h2>
-        <dl>
-          <dt>Result</dt><dd><ResultBadge passed={r.passed} /> (status {r.status})</dd>
-          <dt>Suggested bump</dt><dd>{r.suggestedBump ?? '-'}{r.suggestedVersion ? ` (${r.suggestedVersion})` : ''}</dd>
-          <dt>Breaking / risky / safe</dt><dd>{r.summary.breaking} / {r.summary.risky} / {r.summary.safe}</dd>
-          <dt>Pull request</dt><dd>{r.prNumber ?? '-'}</dd>
-          <dt>Created</dt><dd><time dateTime={r.createdAt} title={r.createdAt}>{formatDate(r.createdAt)}</time></dd>
+        <dl className={s.readout}>
+          <div><dt>Result</dt><dd><ResultBadge passed={r.passed} /><small>status {r.status}</small></dd></div>
+          <div><dt>Suggested bump</dt><dd>{r.suggestedBump ?? '-'}{r.suggestedVersion ? ` (${r.suggestedVersion})` : ''}</dd></div>
+          <div><dt>Breaking / risky / safe</dt><dd>{r.summary.breaking} / {r.summary.risky} / {r.summary.safe}{textOnly > 0 && <small>plus {textOnly} text-only edits</small>}</dd></div>
+          <div><dt>Pull request</dt><dd>{r.prNumber ?? '-'}</dd></div>
+          <div><dt>Created</dt><dd><time dateTime={r.createdAt} title={r.createdAt}>{formatDate(r.createdAt)}</time></dd></div>
         </dl>
         {r.warnings.length > 0 && (
-          <div role="region" aria-label="Warnings"><h3>Warnings</h3><ul>{r.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></div>
+          <div role="region" aria-label="Warnings" className={s.panel}><h3>Warnings</h3><ul>{r.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></div>
         )}
         <p>
           {r.baseSpecId != null && r.headSpecId != null && (

@@ -40,7 +40,7 @@ describe('run details', () => {
     expect(screen.getByRole('region', { name: 'RISKY changes' })).toHaveTextContent('Old: a New: b')
     expect(screen.getByRole('region', { name: 'SAFE changes' })).toBeInTheDocument()
 
-    await userEvent.selectOptions(screen.getByLabelText('Severity'), 'RISKY')
+    await userEvent.click(screen.getByRole('radio', { name: /^RISKY/ }))
     expect(screen.queryByRole('region', { name: 'BREAKING changes' })).toBeNull()
     expect(screen.getByRole('region', { name: 'RISKY changes' })).toBeInTheDocument()
   })
@@ -104,7 +104,7 @@ describe('run details', () => {
   it('shows a message when the severity filter has no matches', async () => {
     m.getRun.mockResolvedValue(run({ changes: [changes[0]] }))
     renderApp('/projects/1/runs/10', 'k')
-    await userEvent.selectOptions(await screen.findByLabelText('Severity'), 'SAFE')
+    await userEvent.click(await screen.findByRole('radio', { name: /^SAFE/ }))
     expect(screen.getByText('No changes with this severity')).toBeInTheDocument()
   })
 

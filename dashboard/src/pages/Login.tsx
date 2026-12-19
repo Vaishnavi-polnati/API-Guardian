@@ -28,7 +28,16 @@ export function Login() {
     }
   }
   return (
-    <main className={s.page}>
+    <div className={s.login}>
+      <aside className={s.pitch} aria-label="About API Guardian">
+        <p>Know what breaks before your users do.</p>
+        <ul>
+          <li><span className={`${s.badge} ${s.BREAKING}`}>BREAKING</span> Existing clients will fail</li>
+          <li><span className={`${s.badge} ${s.RISKY}`}>RISKY</span> Some clients may fail</li>
+          <li><span className={`${s.badge} ${s.SAFE}`}>SAFE</span> Nothing to worry about</li>
+        </ul>
+      </aside>
+      <main className={s.door}>
       <h1>Sign in to API Guardian</h1>
       <form className={s.form} onSubmit={submit}>
         <label>API key
@@ -37,6 +46,7 @@ export function Login() {
         {error && <p role="alert" className={s.error}>{error}</p>}
         <button type="submit" disabled={busy || !key.trim()}>Sign in</button>
       </form>
-    </main>
+      </main>
+    </div>
   )
 }
